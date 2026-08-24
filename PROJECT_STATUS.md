@@ -1,92 +1,128 @@
 # PROJECT_STATUS
 
 ## Sprint atual
-Sprint 1 — Fundação do Projeto
+Sprint 2 — Leitura e Validação do Excel
 
 ## Sprint concluída
-Sprint 1
+Sprint 2 (Sprint 1 permanece concluída e intacta)
 
 ## Funcionalidades implementadas
-- Estrutura de diretórios completa do projeto (`app/`, `frontend/`, `tests/`,
-  `sample_data/`, `logs/`, `build/`), seguindo a arquitetura definida, com
-  módulos placeholder (`__init__.py`) já criados para `excel`, `analysis`,
-  `models` e `services`, prontos para as próximas Sprints.
-- Configuração centralizada (`app/config/settings.py`) com dataclass
-  `Settings`, incluindo detecção de diretório base compatível com execução
-  via PyInstaller (`sys.frozen` / `sys._MEIPASS`).
-- Logging centralizado (`app/config/logging_config.py`) com
-  `RotatingFileHandler` gravando em `logs/app.log` + saída em console.
-- Servidor FastAPI (`app/main.py`) que:
-  - serve o frontend estático (`/static/...`) e a página inicial (`/`);
-  - inclui o router de API (`/api/...`);
-  - abre o navegador automaticamente após o servidor subir (thread separada
-    com pequeno delay).
-- Endpoint `GET /api/health` retornando `{"status": "ok"}`.
-- Endpoint `GET /api/status` retornando nome/versão/status da aplicação.
-- Frontend básico (`frontend/index.html`, `css/style.css`, `js/app.js`)
-  exibindo "Detector de Duplicidades de Materiais", "Sistema iniciado com
-  sucesso." e o status ONLINE consultado dinamicamente via `/api/health`.
-- `frontend/js/results.js` criado como placeholder (uso a partir da Sprint
-  de resultados).
-- `requirements.txt`, `.gitignore`, `README.md` (executar em dev, testes) e
-  este `PROJECT_STATUS.md`.
+### Sprint 1 (mantida)
+- Servidor FastAPI local, frontend básico, logging centralizado,
+  `GET /api/health`, `GET /api/status`.
+
+### Sprint 2 (nova)
+- `app/models/material.py`: dataclass `MaterialRecord` com
+  `material_id`, `texto_dados_basicos` (campo principal de análise),
+  `descricao_curta`, `unidade_basica`, `unidade_pedido`, `tipo_material`,
+  `texto_pedido`, `row_number`. **Não possui campo para "Nº Antigo"** —
+  deliberadamente fora do modelo.
+- `app/excel/reader.py`:
+  - `normalize_header()`: normaliza cabeçalhos (maiúsculas, sem acentos,
+    espaços colapsados, remove reticências/pontos finais).
+  - `_detect_header_row()`: heurística que varre as primeiras 15 linhas
+    procurando a linha de cabeçalho real (útil quando há linhas de título
+    antes do cabeçalho).
+  - `read_excel()`: lê os bytes do `.xlsx` com `pandas`/`openpyxl`,
+    `dtype=str` (preserva os dados originais, sem conversão numérica),
+    remove colunas "Unnamed" e linhas totalmente vazias.
+  - `ExcelReadError`: exceção de domínio para arquivos corrompidos ou
+    ilegíveis.
+- `app/excel/validator.py`:
+  - `COLUMN_ALIASES`: localiza colunas por **nome de cabeçalho**
+    (normalizado), não por posição A/B/C, incluindo variações e prefixos
+    (ex.: "Texto Pedido Compr..." truncado).
+  - `IGNORED_COLUMN_ALIASES`: reconhece a coluna "Nº Antigo" apenas para
+    avisar que ela existe e **não** é usada — nunca é mapeada para
+    `MaterialRecord`.
+  - `validate()`: retorna `ValidationResult` com total de registros,
+    colunas encontradas/faltando, contagem de células vazias por coluna,
+    avisos e `is_valid`.
+  - `build_material_records()`: converte o DataFrame validado em
+    `list[MaterialRecord]`, preservando os dados originais.
+- `app/api/routes.py`: novo endpoint `POST /api/excel/validate`
+  (multipart upload, 100% em memória — nada é salvo em disco, planilha
+  original nunca é alterada). Valida extensão `.xlsx`, arquivo vazio e
+  arquivo corrompido com `HTTPException(400)`.
+- `app/api/schemas.py`: `ColumnInfo`, `ExcelValidationResponse`.
+- Frontend (`index.html`, `style.css`, `app.js`): tela de seleção de
+  arquivo Excel, botão "Validar arquivo", exibição de nome do arquivo,
+  número de registros, colunas encontradas, colunas obrigatórias
+  ausentes e avisos (ex.: células vazias, coluna "Nº Antigo" ignorada).
+- `tests/excel_fixtures.py`: geração de planilhas de teste em memória
+  (válida, coluna faltando, células vazias, caracteres especiais, muitos
+  registros, cabeçalho deslocado).
+- `sample_data/`: exemplos `.xlsx` gerados para teste manual/UI
+  (`exemplo_valido.xlsx`, `exemplo_coluna_faltando.xlsx`,
+  `exemplo_celulas_vazias.xlsx`, `exemplo_caracteres_especiais.xlsx`,
+  `exemplo_cabecalho_deslocado.xlsx`).
 
 ## Arquivos principais
 ```
-app/main.py
-app/config/settings.py
-app/config/logging_config.py
-app/api/routes.py
-app/api/schemas.py
-frontend/index.html
-frontend/css/style.css
-frontend/js/app.js
-tests/test_sprint1_foundation.py
-requirements.txt
-README.md
+app/models/material.py
+app/excel/reader.py
+app/excel/validator.py
+app/api/routes.py (endpoint /api/excel/validate)
+app/api/schemas.py (ExcelValidationResponse, ColumnInfo)
+frontend/index.html / css/style.css / js/app.js (upload + validação)
+tests/excel_fixtures.py
+tests/test_sprint2_excel.py
+sample_data/*.xlsx
 ```
 
 ## Testes executados
-`pytest tests/ -v` (6 testes, via `TestClient` do FastAPI):
-1. `test_health_endpoint_returns_ok`
-2. `test_status_endpoint_reports_online`
-3. `test_index_page_is_served`
-4. `test_static_assets_are_mounted`
-5. `test_log_file_is_created_after_request`
-6. `test_settings_are_loaded_with_expected_defaults`
+`pytest tests/ -v` — **28 testes** (6 da Sprint 1 + 22 da Sprint 2):
+- normalização de cabeçalho (acentos, maiúsculas, espaços, reticências,
+  `None`);
+- leitura de planilha válida, com cabeçalho deslocado, arquivo inválido
+  (exceção), caracteres especiais preservados;
+- validação: planilha válida, coluna obrigatória faltando, células vazias
+  detectadas, aviso sobre "Nº Antigo", planilha vazia é inválida;
+- construção de `MaterialRecord`: dados originais preservados, sem campo
+  de "Nº Antigo", tratamento de `material_id` ausente;
+- volume: 500 registros lidos e validados corretamente;
+- API `/api/excel/validate`: sucesso, coluna faltando, extensão inválida,
+  arquivo vazio, arquivo corrompido.
 
-Adicionalmente, validação manual de subida real do servidor (`python -m
-app.main`) com `curl` em `/`, `/api/health` e `/api/status`, confirmando
-respostas HTTP 200 e geração de `logs/app.log` com as etapas de
-inicialização/shutdown.
+Validação manual adicional: servidor real (`python -m app.main`) +
+`curl -F` com os arquivos de `sample_data/` — confirmado que colunas são
+localizadas por nome (não por posição), cabeçalho deslocado é detectado,
+e o aviso sobre "Nº Antigo" aparece corretamente.
 
 ## Testes aprovados
-6/6 testes automatizados aprovados. Validação manual do servidor real
-aprovada.
+28/28 testes automatizados aprovados. Validação manual end-to-end (upload
+real via HTTP multipart) aprovada para os 3 cenários principais (válido,
+coluna faltando, cabeçalho deslocado).
 
 ## Problemas conhecidos
-- Nenhum bloqueante para a Sprint 1. `webbrowser.open()` não tem efeito
-  visível em ambiente headless/CI (esperado); em um Windows real com
-  navegador padrão configurado, deve abrir normalmente.
-- Empacotamento `.exe` (PyInstaller) ainda não foi testado — previsto para
-  Sprint 14/15.
+- A heurística de detecção de linha de cabeçalho (`_detect_header_row`)
+  usa um conjunto fixo de tokens de reconhecimento; planilhas com
+  cabeçalhos muito diferentes do padrão esperado podem cair no fallback
+  (linha 0). Isso é aceitável para a Sprint 2 e pode ser refinado se
+  necessário nas próximas Sprints.
+- Ainda não há normalização de texto (Sprint 3) nem qualquer lógica de
+  comparação/similaridade — os dados são apenas lidos e preservados como
+  estão.
 
 ## Decisões arquiteturais
-- `Settings` como `dataclass(frozen=True)` para configuração central,
-  já preparada para compatibilidade com PyInstaller (`sys.frozen`).
-- Logging via `RotatingFileHandler` (5 MB, 5 backups) para evitar arquivos de
-  log crescendo indefinidamente em uso prolongado.
-- Frontend servido como arquivos estáticos simples (sem framework JS), como
-  pedido no escopo (HTML + CSS + JS puro).
-- Estrutura de pastas para Sprints futuras (`excel/`, `analysis/`, `models/`,
-  `services/`) já criada com `__init__.py` vazios, sem lógica implementada
-  ainda — evita retrabalho de estrutura mais adiante.
+- Leitura 100% em memória (`io.BytesIO`) — nenhum arquivo do usuário é
+  gravado em disco durante a validação, reforçando a garantia de que os
+  dados não saem do processo local e o Excel original nunca é alterado.
+- `dtype=str` no `pandas.read_excel` para preservar exatamente os valores
+  originais (evita conversão de "35,00" em float, perda de zeros à
+  esquerda em códigos, etc.).
+- Localização de colunas por nome normalizado (com suporte a prefixo para
+  cabeçalhos truncados), nunca por posição fixa A/B/C — conforme
+  requisito do projeto.
+- "Nº Antigo" tratado como caso especial: reconhecido apenas para gerar
+  aviso informativo, nunca mapeado para o modelo `MaterialRecord`.
 
 ## Próxima Sprint
-Sprint 2 — Leitura e Validação do Excel: upload de `.xlsx`, localização de
-colunas por nome de cabeçalho (`Material`, `Texto Dados Básicos`, etc.),
-validação de estrutura, contagem de registros, detecção de células vazias e
-modelo interno `MaterialRecord`. **Nº Antigo não deve ser usado na análise.**
+Sprint 3 — Normalização dos Textos: criar `app/analysis/normalizer.py`
+para produzir representações comparáveis dos textos (maiúsculas/minúsculas,
+acentos, espaços, pontuação, hífens, barras, abreviações, unidades,
+números), preservando informação técnica (ex.: "35MM2" não pode virar
+"MM2"). Pelo menos 30 casos de teste de normalização.
 
 ## Pendências
-- Nenhuma pendência da Sprint 1 em aberto.
+- Nenhuma pendência bloqueante da Sprint 2 em aberto.

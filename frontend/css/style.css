@@ -71,3 +71,85 @@ h1 {
 .status-error {
     color: var(--accent-error);
 }
+
+.upload-section {
+    margin-top: 2rem;
+    text-align: left;
+}
+
+.upload-section h2 {
+    font-size: 1.1rem;
+    margin-bottom: 0.75rem;
+}
+
+.file-input-label {
+    display: inline-block;
+    padding: 0.6rem 1.2rem;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text);
+    cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.file-input-label:hover {
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.selected-file {
+    color: var(--muted);
+    margin: 0.75rem 0;
+    font-size: 0.9rem;
+    word-break: break-all;
+}
+
+.primary-btn {
+    width: 100%;
+    padding: 0.7rem;
+    border: none;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #05210f;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.primary-btn:disabled {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--muted);
+    cursor: not-allowed;
+}
+
+.validation-result {
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.summary-list {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1rem 0;
+    font-size: 0.92rem;
+}
+
+.summary-list li {
+    padding: 0.25rem 0;
+}
+
+.warning-box {
+    background: rgba(234, 179, 8, 0.12);
+    border: 1px solid rgba(234, 179, 8, 0.35);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    margin-bottom: 0.75rem;
+    font-size: 0.88rem;
+}
+
+.error-box {
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    font-size: 0.9rem;
+}
