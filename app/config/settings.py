@@ -51,3 +51,45 @@ class Settings:
 
 
 settings = Settings()
+
+
+@dataclass
+class ScoringConfig:
+    """Configuração central do cálculo de score de probabilidade de
+    duplicidade. Todos os valores são deliberadamente configuráveis em um
+    único lugar (ver README/PROJECT_STATUS: "onde alterar os pesos")."""
+
+    min_score: float = 80.0
+
+    weight_technical: float = 40.0
+    weight_type: float = 15.0
+    weight_text: float = 20.0
+    weight_semantic: float = 15.0
+    weight_units: float = 5.0
+    weight_other: float = 5.0
+
+    # Faixas de classificação (limiar mínimo, rótulo), da mais alta para a
+    # mais baixa. O score é uma PROBABILIDADE de duplicidade, não uma
+    # verdade absoluta.
+    classification_bands: list[tuple[float, str]] = field(
+        default_factory=lambda: [
+            (95.0, "Duplicidade muito provável"),
+            (90.0, "Duplicidade provável"),
+            (85.0, "Forte candidato"),
+            (80.0, "Candidato para revisão"),
+        ]
+    )
+
+    @property
+    def total_weight(self) -> float:
+        return (
+            self.weight_technical
+            + self.weight_type
+            + self.weight_text
+            + self.weight_semantic
+            + self.weight_units
+            + self.weight_other
+        )
+
+
+scoring_config = ScoringConfig()
