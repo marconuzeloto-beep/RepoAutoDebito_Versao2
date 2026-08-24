@@ -27,7 +27,13 @@ CRITICAL_NUMERIC_FIELDS = [
 NUMERIC_OR_TEXT_CRITICAL_FIELDS = ["tensao", "potencia", "corrente", "frequencia"]
 
 # Campos categóricos/textuais comparados por igualdade.
-CATEGORICAL_FIELDS = ["tipo", "material", "cor", "isolacao", "modelo", "referencia", "marca"]
+CATEGORICAL_FIELDS = ["tipo", "posicao", "material", "cor", "isolacao", "modelo", "referencia", "marca"]
+
+# Dentre os categóricos, estes são tratados como CRÍTICOS: divergência
+# aqui indica peça fisicamente diferente mesmo que o restante do texto
+# seja muito parecido (ex.: "TAMPA DIANTEIRA" vs "TAMPA TRASEIRA" têm o
+# mesmo tipo, mas são produtos diferentes).
+CRITICAL_CATEGORICAL_FIELDS = {"tipo", "posicao"}
 
 # Tolerância relativa para considerar duas dimensões numericamente iguais
 # (evita falso negativo por arredondamento, ex.: 35,00 vs 35,0).
@@ -61,6 +67,22 @@ def _numbers_match(a: float, b: float) -> bool:
     return abs(a - b) / denominator <= RELATIVE_TOLERANCE
 
 
+def _number_sets_match(numbers_a: tuple[float, ...], numbers_b: tuple[float, ...]) -> bool:
+    """Compara literalmente o conjunto de números de dois textos: todo
+    número de um lado precisa ter um correspondente (dentro da tolerância
+    de arredondamento) do outro lado, e vice-versa. Qualquer número
+    presente em um texto e ausente no outro — ou com valor diferente —
+    conta como divergência, mesmo que o restante da descrição seja
+    idêntico (ver conversa com o usuário: números têm peso elevado)."""
+
+    def _has_match(x: float, others: tuple[float, ...]) -> bool:
+        return any(_numbers_match(x, y) for y in others)
+
+    return all(_has_match(x, numbers_b) for x in numbers_a) and all(
+        _has_match(y, numbers_a) for y in numbers_b
+    )
+
+
 def compare_features(a: TechnicalFeatures, b: TechnicalFeatures) -> ComparisonResult:
     matching: list[FieldComparison] = []
     differing: list[FieldComparison] = []
@@ -77,7 +99,15 @@ def compare_features(a: TechnicalFeatures, b: TechnicalFeatures) -> ComparisonRe
         is_match = str(value_a).strip().upper() == str(value_b).strip().upper()
         comparison = FieldComparison(
             field=field, value_a=value_a, value_b=value_b,
-            match=is_match, critical=(field == "tipo"),
+            match=is_match, critical=(field in CRITICAL_CATEGORICAL_FIELDS),
+        )
+        (matching if is_match else differing).append(comparison)
+
+    if a.numeros and b.numeros:
+        is_match = _number_sets_match(a.numeros, b.numeros)
+        comparison = FieldComparison(
+            field="numeros", value_a=a.numeros, value_b=b.numeros,
+            match=is_match, critical=True,
         )
         (matching if is_match else differing).append(comparison)
 

@@ -31,6 +31,12 @@ ABBREVIATIONS: dict[str, str] = {
     "MOD": "MODELO",
     "TEMP": "TEMPERATURA",
     "PRESS": "PRESSAO",
+    "DIANT": "DIANTEIRO",
+    "TRAS": "TRASEIRO",
+    "ESQ": "ESQUERDO",
+    "DIR": "DIREITO",
+    "SUP": "SUPERIOR",
+    "INF": "INFERIOR",
 }
 
 # Unidades reconhecidas para colar ao número imediatamente anterior

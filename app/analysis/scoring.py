@@ -75,6 +75,8 @@ FIELD_LABELS_PT = {
     "frequencia": "frequência",
     "numero_condutores": "número de condutores",
     "numero_vias": "número de vias",
+    "posicao": "posição/orientação",
+    "numeros": "números presentes no texto",
 }
 
 
