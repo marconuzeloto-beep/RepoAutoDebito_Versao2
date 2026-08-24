@@ -50,6 +50,77 @@ class ScoreBreakdown:
         return self.final_score >= scoring_config.min_score
 
 
+FIELD_LABELS_PT = {
+    "tipo": "tipo",
+    "material": "material",
+    "cor": "cor",
+    "isolacao": "isolação",
+    "modelo": "modelo",
+    "referencia": "referência",
+    "marca": "marca",
+    "diametro": "diâmetro",
+    "diametro_interno": "diâmetro interno",
+    "diametro_externo": "diâmetro externo",
+    "altura": "altura",
+    "comprimento": "comprimento",
+    "largura": "largura",
+    "espessura": "espessura",
+    "secao": "seção",
+    "capacidade": "capacidade",
+    "temperatura": "temperatura",
+    "pressao": "pressão",
+    "tensao": "tensão",
+    "potencia": "potência",
+    "corrente": "corrente",
+    "frequencia": "frequência",
+    "numero_condutores": "número de condutores",
+    "numero_vias": "número de vias",
+}
+
+
+def build_explanation(breakdown: ScoreBreakdown) -> tuple[list[str], list[str], str]:
+    """Constrói a explicação legível (coincidências, diferenças e uma
+    conclusão textual) a partir do breakdown de score, respondendo à
+    pergunta: "por que estes dois materiais foram considerados
+    semelhantes (ou não)?"."""
+    comparison = breakdown.comparison
+
+    matches = [
+        f"Mesmo {FIELD_LABELS_PT.get(f.field, f.field)} ({f.value_a})"
+        for f in comparison.matching_fields
+    ]
+    differences = [
+        f"{FIELD_LABELS_PT.get(f.field, f.field).capitalize()} divergente: "
+        f"{f.value_a} ≠ {f.value_b}"
+        for f in comparison.differing_fields
+    ]
+
+    if breakdown.classification:
+        conclusion = (
+            f"Score de probabilidade de duplicidade: {breakdown.final_score:.1f}% "
+            f"({breakdown.classification})."
+        )
+    else:
+        conclusion = (
+            f"Score de probabilidade de duplicidade: {breakdown.final_score:.1f}%, "
+            "abaixo do limiar mínimo configurado."
+        )
+
+    if comparison.has_critical_mismatch:
+        conclusion += (
+            " Há divergência técnica crítica entre características importantes "
+            "(ex.: dimensão, tensão ou seção diferentes), o que reduz fortemente "
+            "a probabilidade de se tratar do mesmo produto."
+        )
+    elif matches and not differences:
+        conclusion += (
+            " Os materiais aparentam descrever o mesmo produto, apenas cadastrado "
+            "mais de uma vez com redações diferentes."
+        )
+
+    return matches, differences, conclusion
+
+
 def classify_score(score: float) -> str | None:
     """Classifica o score conforme as faixas configuradas. Retorna `None`
     quando o score está abaixo do limiar mínimo (não deve ser exibido)."""

@@ -7,15 +7,17 @@
     <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
-    <main class="container">
+    <header class="page-header">
         <h1>Detector de Duplicidades de Materiais</h1>
         <p class="subtitle">Sistema iniciado com sucesso.</p>
         <div class="status-box">
             <span class="status-label">Status:</span>
             <span id="status-value" class="status-value status-loading">verificando...</span>
         </div>
+    </header>
 
-        <section class="upload-section">
+    <main class="wrapper">
+        <section class="card upload-section">
             <h2>Selecione sua planilha</h2>
             <label for="excel-input" class="file-input-label">Selecionar Excel</label>
             <input type="file" id="excel-input" accept=".xlsx" hidden />
@@ -39,9 +41,100 @@
                 </div>
 
                 <div id="error-box" class="error-box" hidden></div>
+
+                <button id="start-analysis-btn" class="primary-btn" hidden>Iniciar análise</button>
             </div>
         </section>
+
+        <section id="progress-section" class="card progress-section" hidden>
+            <h2>Analisando materiais...</h2>
+            <div class="progress-stats">
+                <div><span class="stat-label">Registros:</span> <span id="stat-total-records">0</span></div>
+                <div><span class="stat-label">Pares candidatos:</span> <span id="stat-total-pairs">0</span></div>
+                <div><span class="stat-label">Processados:</span> <span id="stat-processed">0</span></div>
+                <div><span class="stat-label">Duplicidades encontradas:</span> <span id="stat-duplicates">0</span></div>
+            </div>
+            <div class="progress-bar-track">
+                <div id="progress-bar-fill" class="progress-bar-fill" style="width:0%"></div>
+            </div>
+            <p><span id="progress-percent">0</span>% concluído</p>
+            <button id="cancel-analysis-btn" class="secondary-btn">Cancelar análise</button>
+            <p id="progress-status-msg" class="progress-status-msg"></p>
+        </section>
+
+        <section id="results-section" class="card results-section" hidden>
+            <div class="results-tabs">
+                <button class="tab-btn active" data-tab="pairs">Resultados</button>
+                <button class="tab-btn" data-tab="groups">Grupos</button>
+            </div>
+
+            <div id="pairs-tab" class="tab-content">
+                <div class="results-toolbar">
+                    <input type="text" id="search-material" placeholder="Buscar por código de material..." />
+                    <select id="filter-classification">
+                        <option value="">Todas as classificações</option>
+                        <option value="Duplicidade muito provável">Duplicidade muito provável</option>
+                        <option value="Duplicidade provável">Duplicidade provável</option>
+                        <option value="Forte candidato">Forte candidato</option>
+                        <option value="Candidato para revisão">Candidato para revisão</option>
+                    </select>
+                    <button id="export-btn" class="secondary-btn">Exportar para Excel</button>
+                </div>
+                <div class="table-scroll">
+                    <table id="results-table">
+                        <thead>
+                            <tr>
+                                <th data-sort="score">Score ▾</th>
+                                <th data-sort="material_a">Material A</th>
+                                <th data-sort="material_b">Material B</th>
+                                <th data-sort="classification">Classificação</th>
+                            </tr>
+                        </thead>
+                        <tbody id="results-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="groups-tab" class="tab-content" hidden>
+                <div id="groups-list"></div>
+            </div>
+        </section>
+
+        <section id="detail-panel" class="card detail-panel" hidden>
+            <button id="close-detail-btn" class="close-btn">Fechar</button>
+            <h2 id="detail-title"></h2>
+            <div class="detail-columns">
+                <div class="detail-column">
+                    <h3>Material A</h3>
+                    <p id="detail-material-a" class="detail-code"></p>
+                    <p class="detail-label">Texto original:</p>
+                    <p id="detail-texto-a" class="detail-text"></p>
+                </div>
+                <div class="detail-column">
+                    <h3>Material B</h3>
+                    <p id="detail-material-b" class="detail-code"></p>
+                    <p class="detail-label">Texto original:</p>
+                    <p id="detail-texto-b" class="detail-text"></p>
+                </div>
+            </div>
+
+            <div class="detail-evidence">
+                <div>
+                    <h3>Coincidências</h3>
+                    <ul id="detail-matches"></ul>
+                </div>
+                <div>
+                    <h3>Diferenças</h3>
+                    <ul id="detail-differences"></ul>
+                </div>
+            </div>
+
+            <h3>Conclusão</h3>
+            <p id="detail-conclusion" class="detail-conclusion"></p>
+        </section>
     </main>
+
     <script src="/static/js/app.js"></script>
+    <script src="/static/js/results.js"></script>
 </body>
 </html>

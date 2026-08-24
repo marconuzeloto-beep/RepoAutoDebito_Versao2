@@ -1,3 +1,9 @@
+window.AppState = {
+    selectedFile: null,
+    jobId: null,
+    progressTimer: null,
+};
+
 async function checkHealth() {
     const statusEl = document.getElementById("status-value");
     try {
@@ -31,21 +37,21 @@ function setupExcelUpload() {
     const warningsBox = document.getElementById("warnings-box");
     const warningsList = document.getElementById("warnings-list");
     const errorBox = document.getElementById("error-box");
+    const startAnalysisBtn = document.getElementById("start-analysis-btn");
 
     if (!input) return;
 
-    let selectedFile = null;
-
     input.addEventListener("change", () => {
-        selectedFile = input.files && input.files[0] ? input.files[0] : null;
-        selectedFileEl.textContent = selectedFile
-            ? `Arquivo selecionado: ${selectedFile.name}`
+        window.AppState.selectedFile = input.files && input.files[0] ? input.files[0] : null;
+        selectedFileEl.textContent = window.AppState.selectedFile
+            ? `Arquivo selecionado: ${window.AppState.selectedFile.name}`
             : "Nenhum arquivo selecionado.";
-        validateBtn.disabled = !selectedFile;
+        validateBtn.disabled = !window.AppState.selectedFile;
         resultBox.hidden = true;
     });
 
     validateBtn.addEventListener("click", async () => {
+        const selectedFile = window.AppState.selectedFile;
         if (!selectedFile) return;
 
         validateBtn.disabled = true;
@@ -54,6 +60,7 @@ function setupExcelUpload() {
         errorBox.hidden = true;
         missingBox.hidden = true;
         warningsBox.hidden = true;
+        startAnalysisBtn.hidden = true;
 
         const formData = new FormData();
         formData.append("file", selectedFile);
@@ -125,11 +132,118 @@ function setupExcelUpload() {
             warningsBox.hidden = false;
         }
 
+        startAnalysisBtn.hidden = !data.is_valid;
         resultBox.hidden = false;
+    }
+}
+
+function setupAnalysisFlow() {
+    const startAnalysisBtn = document.getElementById("start-analysis-btn");
+    const progressSection = document.getElementById("progress-section");
+    const resultsSection = document.getElementById("results-section");
+    const cancelBtn = document.getElementById("cancel-analysis-btn");
+    const statusMsg = document.getElementById("progress-status-msg");
+
+    if (!startAnalysisBtn) return;
+
+    startAnalysisBtn.addEventListener("click", async () => {
+        const selectedFile = window.AppState.selectedFile;
+        if (!selectedFile) return;
+
+        resultsSection.hidden = true;
+        progressSection.hidden = false;
+        statusMsg.textContent = "";
+        startAnalysisBtn.disabled = true;
+
+        const formData = new FormData();
+        formData.append("file", selectedFile);
+
+        try {
+            const response = await fetch("/api/analysis/start", {
+                method: "POST",
+                body: formData,
+            });
+            const data = await response.json();
+
+            if (!response.ok) {
+                statusMsg.textContent = data.detail || "Falha ao iniciar a análise.";
+                return;
+            }
+
+            window.AppState.jobId = data.job_id;
+            pollProgress(data.job_id);
+        } catch (err) {
+            statusMsg.textContent = "Erro de comunicação com o servidor.";
+            console.error("Falha ao iniciar análise:", err);
+        } finally {
+            startAnalysisBtn.disabled = false;
+        }
+    });
+
+    cancelBtn.addEventListener("click", async () => {
+        if (!window.AppState.jobId) return;
+        cancelBtn.disabled = true;
+        try {
+            await fetch(`/api/analysis/${window.AppState.jobId}/cancel`, { method: "POST" });
+        } catch (err) {
+            console.error("Falha ao cancelar análise:", err);
+        }
+    });
+
+    function pollProgress(jobId) {
+        if (window.AppState.progressTimer) {
+            clearInterval(window.AppState.progressTimer);
+        }
+        cancelBtn.disabled = false;
+        cancelBtn.hidden = false;
+
+        window.AppState.progressTimer = setInterval(async () => {
+            try {
+                const response = await fetch(`/api/analysis/${jobId}/progress`);
+                const data = await response.json();
+                renderProgress(data);
+
+                if (["completed", "cancelled", "error"].includes(data.status)) {
+                    clearInterval(window.AppState.progressTimer);
+                    window.AppState.progressTimer = null;
+                    cancelBtn.hidden = true;
+                    onAnalysisFinished(jobId, data);
+                }
+            } catch (err) {
+                console.error("Falha ao consultar progresso:", err);
+            }
+        }, 500);
+    }
+
+    function renderProgress(data) {
+        document.getElementById("stat-total-records").textContent = data.total_records;
+        document.getElementById("stat-total-pairs").textContent = data.total_candidate_pairs;
+        document.getElementById("stat-processed").textContent = data.processed_pairs;
+        document.getElementById("stat-duplicates").textContent = data.duplicates_found;
+        document.getElementById("progress-percent").textContent = data.progress_percent;
+        document.getElementById("progress-bar-fill").style.width = `${data.progress_percent}%`;
+
+        const labels = {
+            pending: "Aguardando início...",
+            validating: "Validando planilha...",
+            running: "",
+            completed: "Análise concluída.",
+            cancelled: "Análise cancelada pelo usuário.",
+            error: data.error_message || "Ocorreu um erro durante a análise.",
+        };
+        statusMsg.textContent = labels[data.status] || "";
+    }
+
+    function onAnalysisFinished(jobId, progressData) {
+        if (progressData.status === "completed" && window.ResultsModule) {
+            resultsSection.hidden = false;
+            window.ResultsModule.loadResults(jobId);
+        }
     }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
     checkHealth();
     setupExcelUpload();
+    setupAnalysisFlow();
 });
