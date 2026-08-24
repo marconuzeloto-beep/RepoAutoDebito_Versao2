@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi.responses import Response
 
 from app.config.settings import settings
 from app.config.logging_config import get_logger
@@ -22,6 +23,7 @@ from app.api.schemas import (
 from app.excel.reader import read_excel, ExcelReadError
 from app.excel.validator import validate
 from app.services.analysis_service import job_registry, AnalysisJob
+from app.services.export_service import export_job_to_excel
 
 logger = get_logger(__name__)
 
@@ -192,3 +194,22 @@ def get_analysis_groups(job_id: str) -> AnalysisGroupsResponse:
         for g in job.groups
     ]
     return AnalysisGroupsResponse(total=len(groups), groups=groups)
+
+
+@router.get("/analysis/{job_id}/export")
+def export_analysis(job_id: str) -> Response:
+    """Gera e retorna o arquivo `resultado_duplicidades.xlsx` com as abas
+    Resumo, Resultados, Grupos e Estatísticas. Não altera o arquivo Excel
+    original enviado pelo usuário."""
+    job = _get_job_or_404(job_id)
+    if job.progress.status != "completed":
+        raise HTTPException(status_code=400, detail="A análise ainda não foi concluída.")
+
+    file_bytes = export_job_to_excel(job)
+    logger.info("Exportação gerada: job_id=%s (%d bytes)", job_id, len(file_bytes))
+
+    return Response(
+        content=file_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="resultado_duplicidades.xlsx"'},
+    )

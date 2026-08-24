@@ -28,6 +28,8 @@ logger = get_logger(__name__)
 class PairResult:
     material_a: str
     material_b: str
+    descricao_a: str | None
+    descricao_b: str | None
     texto_a: str | None
     texto_b: str | None
     score: float
@@ -111,6 +113,8 @@ class AnalysisJob:
                         PairResult(
                             material_a=self.records[i].material_id,
                             material_b=self.records[j].material_id,
+                            descricao_a=self.records[i].descricao_curta,
+                            descricao_b=self.records[j].descricao_curta,
                             texto_a=self.records[i].texto_dados_basicos,
                             texto_b=self.records[j].texto_dados_basicos,
                             score=breakdown.final_score,
