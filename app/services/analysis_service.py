@@ -96,6 +96,11 @@ class AnalysisJob:
                 self.job_id, len(self.records), len(candidate_pairs),
             )
 
+            if self._cancel_event.is_set():
+                self.progress.status = "cancelled"
+                logger.info("Job %s cancelado antes do início da comparação de pares.", self.job_id)
+                return
+
             pair_scores: dict[tuple[int, int], float] = {}
 
             for count, (i, j) in enumerate(candidate_pairs, start=1):
