@@ -8,14 +8,29 @@ from dataclasses import dataclass, field
 
 
 def _base_dir() -> Path:
-    """Retorna o diretório base da aplicação.
+    """Retorna o diretório onde ficam os arquivos GRAVÁVEIS/persistentes da
+    aplicação (logs, dados de exemplo).
 
-    Quando empacotado com PyInstaller, os recursos residem ao lado do
-    executável (sys._MEIPASS para dados congelados, senão o diretório do
-    .exe), e não no diretório de trabalho de onde o processo foi iniciado.
+    Empacotado com PyInstaller, isso é o diretório onde o .exe está (para
+    que os logs sobrevivam entre execuções). Em desenvolvimento, é a raiz
+    do projeto.
     """
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent.parent.parent
+
+
+def _resource_dir() -> Path:
+    """Retorna o diretório onde ficam os recursos SOMENTE LEITURA
+    empacotados junto ao executável (ex.: frontend/).
+
+    Em um build "onefile" do PyInstaller, esses arquivos são extraídos em
+    tempo de execução para uma pasta temporária apontada por
+    `sys._MEIPASS` — diferente do diretório do .exe. Em desenvolvimento,
+    é a raiz do projeto (igual a `_base_dir`).
+    """
+    if getattr(sys, "frozen", False):
+        return Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
     return Path(__file__).resolve().parent.parent.parent
 
 
@@ -28,6 +43,7 @@ class Settings:
     port: int = 8765
 
     base_dir: Path = field(default_factory=_base_dir)
+    resource_dir: Path = field(default_factory=_resource_dir)
 
     open_browser: bool = True
 
@@ -35,7 +51,7 @@ class Settings:
 
     @property
     def frontend_dir(self) -> Path:
-        return self.base_dir / "frontend"
+        return self.resource_dir / "frontend"
 
     @property
     def logs_dir(self) -> Path:
